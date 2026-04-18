@@ -112,12 +112,20 @@ describe("resolveConfig", () => {
 });
 
 describe("HELP_TEXT", () => {
-  it("mentions all five tools", () => {
+  it("mentions both workspace tools", () => {
     expect(HELP_TEXT).toContain("chat");
-    expect(HELP_TEXT).toContain("shell");
-    expect(HELP_TEXT).toContain("file_change");
-    expect(HELP_TEXT).toContain("web_search");
     expect(HELP_TEXT).toContain("collab_tool_call");
+  });
+
+  it("does not advertise the trimmed runtime-provided tools as bridge tools", () => {
+    // As of 0.2.0 we dropped shell / file_change / web_search — the agent runtime
+    // already provides those. The HELP_TEXT tool list should only name the two
+    // bridge-owned tools.
+    const toolSection = HELP_TEXT.split("TOOLS EXPOSED")[1] ?? "";
+    const toolListBlock = toolSection.split("DESIGN")[0] ?? toolSection;
+    expect(toolListBlock).not.toMatch(/^\s+shell\s/m);
+    expect(toolListBlock).not.toMatch(/^\s+file_change\s/m);
+    expect(toolListBlock).not.toMatch(/^\s+web_search\s/m);
   });
 
   it("mentions each CLI flag", () => {

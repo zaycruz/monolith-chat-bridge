@@ -59,11 +59,5 @@ export type { Logger, LogLevel } from "./logger.js";
 // (e.g. when responding to an inbound collab_tool_call event).
 export { runChatTool } from "./tools/chat.js";
 export type { ChatToolInput } from "./tools/chat.js";
-export { runShellTool } from "./tools/shell.js";
-export type { ShellToolInput, ShellToolResult } from "./tools/shell.js";
-export { runFileChangeTool } from "./tools/file_change.js";
-export type { FileChangeToolInput, FileChangeToolResult } from "./tools/file_change.js";
-export { runWebSearchTool } from "./tools/web_search.js";
-export type { WebSearchToolInput, WebSearchToolResult } from "./tools/web_search.js";
 export { runCollabToolCall } from "./tools/collab_tool_call.js";
 export type { CollabToolCallInput } from "./tools/collab_tool_call.js";

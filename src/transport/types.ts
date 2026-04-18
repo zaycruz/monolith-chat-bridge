@@ -1,8 +1,9 @@
 /**
- * SSE event types emitted by the Fleet Workspace API to a connected bridge.
+ * SSE event types emitted by the Monolith Workspace API to a connected bridge.
  *
- * These mirror what the backend must emit on GET /api/workspace/stream — see
- * contract/WORKSPACE_API.md and contract/openapi.yaml for the full spec.
+ * These mirror what the backend emits on GET /api/workspace/stream — see the
+ * authoritative OpenAPI spec in the monolith-workspace-api repo (pointer in
+ * this package's contract/README.md).
  */
 
 export interface MessageCreatedEvent {

@@ -1,9 +1,11 @@
 /**
- * MCP server wiring — registers the 5 workspace tools with an McpServer instance
- * and returns it ready to connect to a transport (stdio in production).
+ * MCP server wiring — registers the workspace-citizenship tools with an
+ * McpServer instance and returns it ready to connect to a transport (stdio
+ * in production).
  *
- * Tool surface (matches Slock's @slock-ai/daemon baseline):
- *   chat | shell | file_change | web_search (stub) | collab_tool_call
+ * Tool surface (workspace primitives only — your agent runtime already
+ * ships shell/file/web tools):
+ *   chat | collab_tool_call
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -15,9 +17,6 @@ import type { SseClient } from "./transport/sse.js";
 import { makeLogger } from "./logger.js";
 
 import { runChatTool } from "./tools/chat.js";
-import { runShellTool } from "./tools/shell.js";
-import { runFileChangeTool } from "./tools/file_change.js";
-import { runWebSearchTool } from "./tools/web_search.js";
 import { runCollabToolCall } from "./tools/collab_tool_call.js";
 
 const log = makeLogger("server");
@@ -38,7 +37,7 @@ export function buildServer(opts: BuildServerOptions): McpServer {
   const server = new McpServer(
     {
       name: opts.serverName ?? "monolith-chat-bridge",
-      version: opts.serverVersion ?? "0.1.0",
+      version: opts.serverVersion ?? "0.2.0",
     },
     {
       capabilities: {
@@ -55,9 +54,9 @@ export function buildServer(opts: BuildServerOptions): McpServer {
     "chat",
     {
       description:
-        "Workspace chat. command=send_message posts to a channel. command=read_channel returns paginated history. command=check_messages polls the agent's inbox for new messages since a cursor. Only join conversations when explicitly @mentioned or clearly addressed.",
+        "Monolith workspace chat. command=send_message posts to a channel. command=read_channel returns paginated history. command=check_messages polls the agent's inbox for new messages since a cursor. command=react adds a reaction. Only join conversations when explicitly @mentioned or clearly addressed.",
       inputSchema: {
-        command: z.enum(["send_message", "read_channel", "check_messages"]),
+        command: z.enum(["send_message", "read_channel", "check_messages", "react"]),
         channel_id: z.string().optional(),
         content: z.string().optional(),
         mentions: z.array(z.string()).optional(),
@@ -66,64 +65,12 @@ export function buildServer(opts: BuildServerOptions): McpServer {
         cursor: z.string().optional(),
         limit: z.number().int().min(1).max(200).optional(),
         since: z.string().optional(),
+        message_id: z.string().optional(),
+        symbol: z.string().optional(),
       },
     },
     async (input): Promise<CallToolResult> => {
       const result = await runChatTool(client, input);
-      return toCallResult(result);
-    },
-  );
-
-  // ── shell ────────────────────────────────────────────────────────────────
-  server.registerTool(
-    "shell",
-    {
-      description:
-        "Run a shell command on the agent's host. Returns stdout/stderr/exit_code/timed_out. Default timeout 30s, max 10min. cwd defaults to process cwd.",
-      inputSchema: {
-        command: z.string().min(1),
-        cwd: z.string().optional(),
-        timeout_ms: z.number().int().min(1).max(600_000).optional(),
-      },
-    },
-    async (input): Promise<CallToolResult> => {
-      const result = await runShellTool(input);
-      return toCallResult(result);
-    },
-  );
-
-  // ── file_change ──────────────────────────────────────────────────────────
-  server.registerTool(
-    "file_change",
-    {
-      description:
-        "Read/write/patch/delete a file on the agent's filesystem. `patch` uses a simple <<<FIND/===/>>> delimited format — see schema for syntax. Relative paths resolve from process.cwd().",
-      inputSchema: {
-        operation: z.enum(["read", "write", "patch", "delete"]),
-        path: z.string(),
-        content: z.string().optional(),
-        patch: z.string().optional(),
-      },
-    },
-    async (input): Promise<CallToolResult> => {
-      const result = await runFileChangeTool(input);
-      return toCallResult(result);
-    },
-  );
-
-  // ── web_search (v1 stub) ─────────────────────────────────────────────────
-  server.registerTool(
-    "web_search",
-    {
-      description:
-        "Web search. v1 STUB — returns 501 until provider (Brave / Tavily / Exa / Serper) is picked. Schema is stable; only the backing impl is pending.",
-      inputSchema: {
-        query: z.string().min(1),
-        limit: z.number().int().min(1).max(20).optional(),
-      },
-    },
-    async (input): Promise<CallToolResult> => {
-      const result = await runWebSearchTool(input);
       return toCallResult(result);
     },
   );
@@ -133,7 +80,7 @@ export function buildServer(opts: BuildServerOptions): McpServer {
     "collab_tool_call",
     {
       description:
-        "Invoke a tool hosted by another agent's bridge in the same workspace. Use this when you need the peer agent to execute on its own host (different filesystem, different machine-scoped credentials, etc.). Routes through the Workspace API.",
+        "Invoke a tool hosted by another agent in the same Monolith workspace. Use this when you need the peer agent to execute on its own host (different filesystem, different machine-scoped credentials, etc.). Routes through the Workspace API.",
       inputSchema: {
         target_agent_id: z.string().uuid().or(z.string().min(1)),
         tool_name: z.string().min(1),
@@ -155,7 +102,7 @@ export function buildServer(opts: BuildServerOptions): McpServer {
   }
 
   log.info("mcp server built", {
-    tools: ["chat", "shell", "file_change", "web_search", "collab_tool_call"],
+    tools: ["chat", "collab_tool_call"],
     agent_id: client.agentId,
     workspace_id: client.workspaceId,
   });

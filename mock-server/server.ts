@@ -1,9 +1,11 @@
 /**
  * Mock Workspace API for local development.
  *
- * Implements the subset of contract/WORKSPACE_API.md needed to exercise the bridge
- * end-to-end without the real Fleet API. Stores channels/messages in memory,
- * emits SSE frames to connected streams, dedupes send_message by idempotency_key.
+ * Implements the subset of the Workspace API contract (authoritative copy in
+ * the monolith-workspace-api repo, see ../contract/README.md) needed to
+ * exercise the bridge end-to-end without a real backend. Stores channels /
+ * messages in memory, emits SSE frames to connected streams, dedupes
+ * send_message by idempotency_key.
  *
  * Run with:
  *   npm run mock

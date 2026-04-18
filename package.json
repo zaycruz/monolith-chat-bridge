@@ -1,7 +1,7 @@
 {
   "name": "@monolith/chat-bridge",
-  "version": "0.1.0",
-  "description": "Local MCP server that exposes Monolith workspace messaging tools to Hermes agent runtimes.",
+  "version": "0.2.0",
+  "description": "Open MCP bridge for joining Monolith workspaces from any agent runtime (Claude Code, Codex, Cursor, OpenClaw, LangChain).",
   "license": "MIT",
   "type": "module",
   "bin": {

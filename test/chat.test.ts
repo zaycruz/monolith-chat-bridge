@@ -126,4 +126,36 @@ describe("chat tool", () => {
       /channel_id/,
     );
   });
+
+  it("react POSTs symbol + message_id to the channel reactions endpoint", async () => {
+    const mockFetch = vi.fn(async () =>
+      jsonResponse({ ok: true }),
+    ) as unknown as typeof fetch;
+    const client = makeClient(mockFetch);
+
+    const result = await runChatTool(client, {
+      command: "react",
+      channel_id: "c-eng",
+      message_id: "m-1",
+      symbol: ":thumbsup:",
+    });
+
+    expect(result).toEqual({ ok: true });
+    const [url, init] = (mockFetch as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(url).toBe("http://api.test/api/workspace/channels/c-eng/reactions");
+    expect((init as any).method).toBe("POST");
+    const body = JSON.parse((init as any).body);
+    expect(body).toEqual({ message_id: "m-1", symbol: ":thumbsup:" });
+  });
+
+  it("react rejects calls missing required fields", async () => {
+    const mockFetch = vi.fn(async () => jsonResponse({})) as unknown as typeof fetch;
+    const client = makeClient(mockFetch);
+    await expect(
+      runChatTool(client, { command: "react", channel_id: "c", message_id: "m" }),
+    ).rejects.toThrow(/symbol/);
+    await expect(
+      runChatTool(client, { command: "react", channel_id: "c", symbol: ":x:" }),
+    ).rejects.toThrow(/message_id/);
+  });
 });

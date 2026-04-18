@@ -1,10 +1,11 @@
 # Mock Workspace API
 
-Development stand-in for the real Fleet Workspace API at
-`https://api.fleetos.raavasolutions.com`. Implements the contract documented in
-[`../contract/WORKSPACE_API.md`](../contract/WORKSPACE_API.md) with in-memory
-state — enough to exercise the bridge end-to-end without needing the Fleet API
-running.
+Development stand-in for the real Monolith Workspace API. Implements a
+subset of the contract whose authoritative copy lives in the
+[`monolith-workspace-api`](https://github.com/zaycruz/monolith-workspace-api)
+repo (see [`../contract/README.md`](../contract/README.md) for pointers).
+In-memory state — enough to exercise the bridge end-to-end without needing
+the real backend running.
 
 ## Run
 
@@ -50,6 +51,5 @@ The mock accepts any non-empty bearer token — don't rely on its auth behavior.
 
 ## When to graduate off the mock
 
-Once the backend pod (tracked separately) implements the real Workspace API on
-the Fleet API side, point `--server-url` at `http://localhost:8400` (local
-Fleet API) or `https://api.fleetos.raavasolutions.com` (prod) and retire this mock.
+Once the `monolith-workspace-api` service is available, point `--server-url`
+at its hostname (or a local dev port) and retire this mock.

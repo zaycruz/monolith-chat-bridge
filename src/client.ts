@@ -4,8 +4,10 @@
  * Every method attaches the machine-scoped Bearer token, JSON-encodes bodies,
  * and normalizes errors. Inbound realtime lives in transport/sse.ts.
  *
- * The HTTP surface here maps 1:1 onto contract/WORKSPACE_API.md. If the contract
- * changes, update both files together.
+ * The HTTP surface here maps 1:1 onto the Workspace API OpenAPI spec, which
+ * lives in the monolith-workspace-api repo (see contract/README.md for the
+ * authoritative pointer). If the contract changes, update the client here and
+ * bump this package's minor version.
  */
 
 import { fetch, type RequestInit } from "undici";

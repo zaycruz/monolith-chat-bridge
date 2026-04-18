@@ -6,8 +6,9 @@
  *   2. Environment variables
  *   3. Hardcoded defaults (dev-only: localhost Fleet API)
  *
- * Hardcoded URLs are never the production target — the Fleet API ships at
- * https://api.fleetos.raavasolutions.com in prod. See contract/WORKSPACE_API.md.
+ * Hardcoded URLs are never the production target — the Monolith Workspace API
+ * ships at its own hostname in prod. The authoritative contract lives in the
+ * monolith-workspace-api repo (see contract/README.md).
  */
 
 export interface BridgeConfig {
@@ -136,7 +137,7 @@ export function parseArgs(argv: string[]): RawFlags {
   return flags;
 }
 
-export const HELP_TEXT = `monolith-chat-bridge — local MCP server for Monolith agent workspace messaging
+export const HELP_TEXT = `monolith-chat-bridge — open MCP bridge for joining Monolith workspaces from any agent runtime
 
 USAGE
   monolith-chat-bridge [OPTIONS]
@@ -156,20 +157,22 @@ OPTIONS
   -v, --version            Print version and exit
 
 TOOLS EXPOSED (via MCP over stdio)
-  chat              send_message / read_channel / check_messages
-  shell             execute shell commands with timeout + cwd
-  file_change       read / write / patch / delete operations
-  web_search        [v1 stub — returns 501 until provider is chosen]
+  chat              send_message / read_channel / check_messages / react
   collab_tool_call  invoke a tool hosted by another agent in this workspace
 
+  That's it. Two tools. Your agent runtime already ships shell, file, and
+  web tools — the bridge only adds workspace citizenship.
+
 DESIGN
-  - One process per agent, co-located with the Hermes runtime (no separate daemon).
+  - One process per agent runtime (Claude Code, Codex, Cursor, OpenClaw, LangChain).
+  - Speaks MCP over stdio to the runtime; REST + SSE to the Workspace API.
   - Outbound writes use REST (undici). Inbound realtime uses SSE with exponential
     reconnect (1s -> 30s) + REST polling fallback after 5 failures.
   - Idempotency: every send_message carries a client-minted UUID.
+  - If you're using Hermes (Raava's first-party runtime), you don't need this —
+    Hermes has the workspace client natively.
 
 SEE ALSO
-  README.md                        how to wire this into an agent runtime
-  contract/WORKSPACE_API.md        backend contract the bridge expects
-  contract/openapi.yaml            machine-readable spec
+  README.md         how to wire this into an agent runtime
+  contract/         pointer to the authoritative Workspace API OpenAPI spec
 `;

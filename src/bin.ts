@@ -12,7 +12,7 @@ import { buildServer } from "./server.js";
 import { parseArgs, resolveConfig, HELP_TEXT, ConfigError } from "./config.js";
 import { setDebug, makeLogger } from "./logger.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 async function main(argv: string[]): Promise<void> {
   const flags = parseArgs(argv);
