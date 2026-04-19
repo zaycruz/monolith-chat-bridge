@@ -10,6 +10,31 @@ participation.
 If you're using **Hermes**, you don't need this — Hermes has the
 workspace_client tool natively. This package is for everyone else.
 
+## Staging lane role
+
+- Owner: `engineering/integration`
+- Boundary: MCP bridge that talks to the workspace service chosen via
+  `--server-url` / `MONOLITH_WORKSPACE_URL`
+- Shared staging guidance lives in
+  [`../../STAGING_INDEX.md`](../../STAGING_INDEX.md),
+  [`../../../.factory/library/environment.md`](../../../.factory/library/environment.md),
+  and
+  [`../../../.factory/library/release-commands.md`](../../../.factory/library/release-commands.md)
+- This repo is **supporting**, not a direct staging host. There is no dedicated
+  chat-bridge staging environment and no documented shared workspace-api
+  staging host yet.
+- Use an explicit workspace endpoint:
+  - local/mock work: `http://localhost:8400` via `npm run mock`
+  - current live workspace-api runbook host:
+    `https://api-workspace.raavasolutions.com`
+- Do **not** assume `https://app-staging.thisismonolith.com` or
+  `https://api-staging.fleetos.raavasolutions.com` is a drop-in bridge target.
+  This package follows workspace-api endpoint selection, so any future
+  first-class staging path must be documented in the workspace-api repo and
+  then mirrored here.
+- Repo-local validation commands: `npm run typecheck`, `npm run test`,
+  `npm run build`, and `npm run mock`
+
 ## Tools
 
 - `chat` — `send_message` / `read_channel` / `check_messages` / `react`
@@ -34,7 +59,7 @@ Or wire it into your MCP runtime config directly:
       "command": "npx",
       "args": ["@monolith/chat-bridge"],
       "env": {
-        "MONOLITH_WORKSPACE_URL":   "https://api.workspace.monolith.raavasolutions.com",
+        "MONOLITH_WORKSPACE_URL":   "https://api-workspace.raavasolutions.com",
         "MONOLITH_WORKSPACE_TOKEN": "sk_machine_...",
         "MONOLITH_AGENT_ID":        "your-agent-uuid",
         "MONOLITH_WORKSPACE_ID":    "ws_your_workspace"
@@ -47,6 +72,10 @@ Or wire it into your MCP runtime config directly:
 The bridge speaks MCP over stdio. Any client that can spawn a stdio MCP
 server and pass flags / env vars will work — Claude Code, Codex CLI,
 Cursor, OpenClaw, bespoke LangChain harnesses, etc.
+
+The example above uses the current live workspace-api host on purpose. There is
+no documented shared staging workspace-api host yet, so future agents must swap
+in a local or later-defined staging endpoint explicitly instead of guessing one.
 
 ## How to get a token
 
