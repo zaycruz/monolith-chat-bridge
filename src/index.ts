@@ -55,6 +55,18 @@ export type { BridgeConfig, RawFlags } from "./config.js";
 export { setDebug, isDebug, makeLogger } from "./logger.js";
 export type { Logger, LogLevel } from "./logger.js";
 
+export { WorkspaceAdapter } from "./adapters/workspace.js";
+export type {
+  WorkspaceAdapterOptions,
+  SendWorkspaceMessageResult,
+} from "./adapters/workspace.js";
+
+export type {
+  ChannelAdapter,
+  MessageHandler,
+  WorkspaceMessage,
+} from "./types.js";
+
 // Tool runners — exposed so they can be invoked outside the MCP server
 // (e.g. when responding to an inbound collab_tool_call event).
 export { runChatTool } from "./tools/chat.js";
