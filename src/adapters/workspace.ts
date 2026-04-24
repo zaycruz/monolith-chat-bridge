@@ -39,6 +39,8 @@ export class WorkspaceAdapter implements ChannelAdapter<WorkspaceMessage> {
   private readonly fetchImpl: typeof fetch;
 
   private running = false;
+  private runId = 0;
+  private loopPromise: Promise<void> | null = null;
   private currentBackoffMs: number;
   private abortController: AbortController | null = null;
   private channelId: string | null = null;
@@ -78,13 +80,23 @@ export class WorkspaceAdapter implements ChannelAdapter<WorkspaceMessage> {
     this.onMessage = onMessage;
     this.running = true;
     this.currentBackoffMs = this.initialBackoffMs;
-    void this.connectionLoop();
+    this.runId += 1;
+    const currentRunId = this.runId;
+    this.loopPromise = this.connectionLoop(currentRunId);
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     this.running = false;
+    this.runId += 1;
     this.abortController?.abort();
     this.abortController = null;
+    if (this.loopPromise) {
+      try {
+        await this.loopPromise;
+      } catch {
+      }
+      this.loopPromise = null;
+    }
   }
 
   async sendMessage(
@@ -117,31 +129,37 @@ export class WorkspaceAdapter implements ChannelAdapter<WorkspaceMessage> {
     }
   }
 
-  private async connectionLoop(): Promise<void> {
-    while (this.running) {
+  private async connectionLoop(runId: number): Promise<void> {
+    while (this.running && runId === this.runId) {
       try {
-        await this.openOnce();
-        if (!this.running) return;
+        await this.openOnce(runId);
+        if (!this.running || runId !== this.runId) return;
         this.currentBackoffMs = this.initialBackoffMs;
       } catch (err) {
-        if (!this.running) return;
+        if (!this.running || runId !== this.runId) return;
         const msg = err instanceof Error ? err.message : String(err);
+        if (err instanceof FatalConnectionError) {
+          log.error("workspace stream fatal error, stopping", { error: msg });
+          this.running = false;
+          return;
+        }
         log.warn("workspace stream disconnected", {
           error: msg,
           reconnect_in_ms: this.currentBackoffMs,
         });
       }
 
-      if (!this.running) return;
+      if (!this.running || runId !== this.runId) return;
       await sleep(this.currentBackoffMs);
       this.currentBackoffMs = Math.min(this.currentBackoffMs * 2, this.maxBackoffMs);
     }
   }
 
-  private async openOnce(): Promise<void> {
+  private async openOnce(runId: number): Promise<void> {
     if (!this.channelId) {
       throw new Error("WorkspaceAdapter.start(channelId, handler) must be called first");
     }
+    if (runId !== this.runId) return;
 
     const url = new URL(`${this.workspaceUrl}/api/workspace/stream`);
     url.searchParams.set("channel", this.channelId);
@@ -159,8 +177,10 @@ export class WorkspaceAdapter implements ChannelAdapter<WorkspaceMessage> {
 
     const res = await this.fetchImpl(url.toString(), req);
     if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      throw new Error(`SSE connect ${res.status}: ${body.slice(0, 200)}`);
+      if (res.status === 401 || res.status === 403) {
+        throw new FatalConnectionError(`Auth failure (${res.status})`);
+      }
+      throw new Error(`SSE connect ${res.status}`);
     }
     if (!res.body) {
       throw new Error("SSE response body missing");
@@ -172,18 +192,29 @@ export class WorkspaceAdapter implements ChannelAdapter<WorkspaceMessage> {
     const decoder = new TextDecoder("utf-8");
     let buffer = "";
 
-    while (this.running) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    try {
+      while (this.running && runId === this.runId) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
 
-      let frameBoundary = buffer.indexOf("\n\n");
-      while (frameBoundary >= 0) {
-        const frame = buffer.slice(0, frameBoundary);
-        buffer = buffer.slice(frameBoundary + 2);
-        await this.handleFrame(frame);
-        frameBoundary = buffer.indexOf("\n\n");
+        let frameBoundary = buffer.indexOf("\n\n");
+        while (frameBoundary >= 0) {
+          const frame = buffer.slice(0, frameBoundary);
+          buffer = buffer.slice(frameBoundary + 2);
+          await this.handleFrame(frame);
+          frameBoundary = buffer.indexOf("\n\n");
+        }
       }
+    } finally {
+      try {
+        await reader.cancel();
+      } catch {
+      }
+      if (this.abortController?.signal.aborted === false) {
+        this.abortController.abort();
+      }
+      this.abortController = null;
     }
   }
 
@@ -284,4 +315,11 @@ function stripTrailingSlash(url: string): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+class FatalConnectionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FatalConnectionError";
+  }
 }
